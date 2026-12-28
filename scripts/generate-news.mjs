@@ -8,6 +8,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { posts } from '../src/data/news-data.js';
+import { channelPosts } from '../src/data/news-channel.js';
 import { newsEn } from '../src/data/news-en.js';
 import { esc, getAssets, wrapHtml, withBase, SITE } from './page-template.js';
 import { wrapHtml as wrapHtmlEn, SITE as SITE_EN } from './page-template-en.js';
@@ -17,6 +18,19 @@ const projectRoot = join(root, '..');
 const outDir = join(projectRoot, 'dist');
 
 const { cssHref, jsSrc } = getAssets(outDir);
+
+// Заголовки постов канала выводятся из первой строки текста и могут
+// совпадать у разных записей («Несколько фотографий...»). Повторы
+// разводим датой в <title> и description (как repeatedTitles() у спектаклей).
+const allPosts = posts.concat(channelPosts);
+const titleCount = new Map();
+for (const p of allPosts) {
+  const key = String(p.title || '').trim().toLowerCase();
+  titleCount.set(key, (titleCount.get(key) || 0) + 1);
+}
+function isDupTitle(p) {
+  return (titleCount.get(String(p.title || '').trim().toLowerCase()) || 0) > 1;
+}
 
 const PLACEHOLDER = {
   ru: 'Текст записи будет добавлен после получения материала от режиссёра.',
@@ -37,17 +51,50 @@ function paragraphs(body) {
     .join('');
 }
 
+/** Локальный путь картинки — с базой сайта, внешний адрес — как есть. */
+function imgUrl(path) {
+  return /^(https?:|data:)/.test(path || '') ? path : withBase('/' + path);
+}
+
+/** Абсолютный адрес картинки — для og:image и JSON-LD. */
+function siteImgAbs(path) {
+  if (!path) return '';
+  return /^(https?:|data:)/.test(path) ? path : SITE + '/' + path;
+}
+
+/** Фотографии поста канала — сетка галереи, как у спектаклей. */
+function photoGallery(p, title) {
+  if (!Array.isArray(p.photos) || !p.photos.length) return '';
+  const items = p.photos.map(function (ph) {
+    return (
+      '<figure class="gallery__item">' +
+      '<a class="gallery__link" href="' + imgUrl(ph.full) + '" data-lightbox="' + p.slug + '" data-caption="">' +
+      '<img src="' + imgUrl(ph.thumb) + '" alt="' + esc(title) + ' — фото" loading="lazy" />' +
+      '</a>' +
+      '</figure>'
+    );
+  }).join('');
+  return '<div class="news-page__photos"><div class="gallery">' + items + '</div></div>';
+}
+
 function page(p, lang) {
   if (!p.slug) return null;
   const isEn = lang === 'en';
+  // Канальные посты помечены флагом channel; решение заказчика —
+  // публиковать их на сайте без ссылок и упоминаний канала.
+  const isChannel = !!p.channel;
   const en = (newsEn.posts || {})[p.slug] || {};
   const title = isEn ? (en.title || p.title) : p.title;
   const dateLabel = isEn ? (en.dateLabel || p.dateLabel) : p.dateLabel;
   const tags = isEn ? (en.tags || p.tags) : p.tags;
   const url = (isEn ? '/en' : '') + '/news/' + p.slug + '/';
 
+  // Канальные посты хранят html готовым (entities разобраны при синхронизации),
+  // перевод для них не делается — EN-страница показывает русский оригинал.
   const body = isEn ? (en.body || p.body) : p.body;
-  const text = paragraphs(body) || '<p>' + esc(isEn ? PLACEHOLDER.en : PLACEHOLDER.ru) + '</p>';
+  const text = isChannel
+    ? (p.html || '<p>' + esc(isEn ? PLACEHOLDER.en : PLACEHOLDER.ru) + '</p>') + photoGallery(p, title)
+    : (paragraphs(body) || '<p>' + esc(isEn ? PLACEHOLDER.en : PLACEHOLDER.ru) + '</p>');
 
   const backLabel = isEn ? 'All news' : 'Все новости';
   const backHref = withBase(isEn ? '/en/news/' : '/news/');
@@ -62,7 +109,7 @@ function page(p, lang) {
 
   const cover = p.cover
     ? '<div class="perf-page__cover news-page__cover animate-on-scroll">' +
-      '<img src="' + esc(p.cover) + '" alt="' + esc(imgAlt) + '" />' +
+      '<img src="' + imgUrl(p.cover) + '" alt="' + esc(imgAlt) + '" />' +
       '</div>'
     : '';
 
@@ -90,6 +137,7 @@ function page(p, lang) {
     '</section>';
 
   const site = isEn ? SITE_EN : SITE;
+  const firstPhoto = isChannel && Array.isArray(p.photos) && p.photos.length ? p.photos[0].full : '';
   const jsonld = {
     '@context': 'https://schema.org',
     '@type': 'BlogPosting',
@@ -97,19 +145,28 @@ function page(p, lang) {
     'datePublished': p.date || '',
     'author': { '@type': 'Person', 'name': isEn ? 'Pavel Pronin' : 'Павел Пронин' },
     'url': site + url,
-    ...(p.cover ? { image: p.cover } : {})
+    ...(p.cover || firstPhoto ? { image: siteImgAbs(p.cover || firstPhoto) } : {})
   };
+
+  // Канальные посты не переводятся: EN-страница показывает русский текст,
+  // чтобы description RU и EN не дублировались, у EN добавляем пометку.
+  // Повторяющиеся у нескольких записей заголовки разводим датой —
+  // иначе страницы конкурируют в поиске.
+  const dupTag = isDupTitle(p) ? ' · ' + dateLabel : '';
+  const baseDescription = (isEn ? en.excerpt || p.excerpt : p.excerpt) || title;
+  const description = (isEn && isChannel ? baseDescription + ' · Telegram' : baseDescription) + dupTag;
 
   const opts = {
     active: 'news',
     enPath: '/en/news/' + p.slug + '/',
     ruPath: isEn ? '/news/' + p.slug + '/' : undefined,
-    title: title + (isEn ? ' — News · Pavel Pronin' : ' — Новости · Павел Пронин'),
-    description: (isEn ? en.excerpt || p.excerpt : p.excerpt) || title,
-    ogImage: p.cover || undefined,
+    title: title + dupTag + (isEn ? ' — News · Pavel Pronin' : ' — Новости · Павел Пронин'),
+    description: description,
+    ogImage: siteImgAbs(p.cover || firstPhoto) || siteImgAbs('images/hero-bg.jpg'),
     ogType: 'article',
     canonical: url,
     jsonld,
+    htmlAttrs: isChannel ? ' data-channel-post' : '',
     body: content,
     cssHref,
     jsSrc
@@ -119,7 +176,7 @@ function page(p, lang) {
 }
 
 let count = 0;
-for (const p of posts) {
+for (const p of allPosts) {
   const html = page(p, 'ru');
   if (!html) continue;
   const dir = join(outDir, 'news', p.slug);

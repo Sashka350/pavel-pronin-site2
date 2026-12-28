@@ -87,6 +87,22 @@
   `--filter=`, `--limit=`, `--browser=chrome|edge|yandex|firefox`,
   `--live` (проверять опубликованный сайт), `--shots`, `--port=`.
   Возвращает ненулевой код, если нашлись проблемы.
+  Страницы постов Telegram-канала помечены `<html data-channel-post>`,
+  карточки в лентах — `data-tg-ru`: кириллица там сознательная, проверка
+  `cyrillic` их пропускает.
+- `scripts/tg-html.mjs` — текст Telegram (text + entities) → HTML: абзацы,
+  жирный/курсив/ссылки/цитаты; заголовок и лид записи из первых строк поста.
+- `scripts/fetch-telegram.mjs` — синхронизация канала `pavelproninnews`
+  (TELEGRAM_BOT_TOKEN, TG_CHANNEL задан в workflow): getUpdates →
+  `src/data/news-channel.js` + фото в `public/images/news/`.
+  Запускает workflow `.github/workflows/telegram.yml` (cron 7/22/37/52).
+  Локальный прогон на фикстуре: `TG_FIXTURE=<json> node scripts/fetch-telegram.mjs`.
+  Посты на сайте публикуются БЕЗ ссылок на канал (решение заказчика).
+- `scripts/seed-telegram.mjs` — разовый перенос старых постов из веб-версии
+  канала (t.me/s), потому что бот видит только посты после добавления в канал.
+  Служебные виджеты t.me (service_message) пропускаются. Уже выполнен.
+- `src/data/news-channel.js` — данные постов канала. ФАЙЛ СГЕНЕРИРОВАН,
+  руками не править — правки затрутся синхронизацией.
 - `scripts/check-responsive.mjs` — старая проверка только главной страницы на
   опубликованном сайте (шапка, кнопки, мобильное меню). Для внутренних страниц
   не годится — используй `check-pages.mjs`.

@@ -247,11 +247,15 @@ function collectConsole(page, origin) {
   return { errors, badResponses };
 }
 
-// Логотип с анимацией, текст для скринридеров и закрытое мобильное меню
-// вылезают за край окна всегда — на них смотрим только если нужно понять, кто шире.
-const WIDE_ALLOW = '.header__logo, .visually-hidden, .mobile-menu, [hidden], [aria-hidden="true"]';
+// (список перенесён внутрь measureLayout — evaluate выполняет её в браузере,
+// снаружи функции оттуда не видно)
 
 function measureLayout() {
+  // Логотип с анимацией, текст для скринридеров и закрытое мобильное меню
+  // вылезают за край окна всегда — на них смотрим только если нужно понять, кто шире.
+  // Константа объявлена ВНУТРИ функции: evaluate передаёт её целиком
+  // в браузер, снаружи она там не видна.
+  const WIDE_ALLOW = '.header__logo, .visually-hidden, .mobile-menu, [hidden], [aria-hidden="true"]';
   const doc = document.documentElement;
   const header = document.querySelector('.header__inner');
   const burger = document.querySelector('.burger');
@@ -374,11 +378,17 @@ function collectDom() {
 }
 
 function collectCyrillic() {
+  // Посты Telegram-канала (data-channel-post) сознательно русскоязычные —
+  // перевод не делается; кириллица на самой странице и внутри карточек
+  // ленты (data-tg-ru) — норма, а не проблема.
+  if (document.documentElement.hasAttribute('data-channel-post')) return [];
   const found = [];
   const seen = new Set();
   const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
   while (walker.nextNode()) {
-    const text = (walker.currentNode.nodeValue || '').replace(/\s+/g, ' ').trim();
+    const node = walker.currentNode;
+    if (node.parentElement && node.parentElement.closest('[data-tg-ru]')) continue;
+    const text = (node.nodeValue || '').replace(/\s+/g, ' ').trim();
     if (!/[\u0400-\u04FF]/.test(text)) continue;
     const sample = text.slice(0, 70);
     if (seen.has(sample)) continue;

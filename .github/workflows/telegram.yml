@@ -1,0 +1,48 @@
+name: Sync Telegram channel
+
+# Посты канала -> src/data/news-channel.js (+ фото в public/images/news/).
+# Запускается по расписанию и вручную (Actions -> Sync Telegram channel ->
+# Run workflow). Пуш из этого workflow триггерит Deploy to GitHub Pages.
+
+on:
+  schedule:
+    # Каждые 15 минут (минута смещена от начала часа)
+    - cron: '7,22,37,52 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: telegram-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Fetch channel posts
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TG_CHANNEL: pavelproninnews
+        run: node scripts/fetch-telegram.mjs
+
+      - name: Commit and push if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add src/data/news-channel.js .tg-sync.json public/images/news
+          if git diff --cached --quiet; then
+            echo "Изменений нет"
+          else
+            git commit -m "новости: посты из Telegram-канала"
+            git push
+          fi

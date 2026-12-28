@@ -6,6 +6,7 @@
  * чтобы на главной и в разделе отображалось одно и то же.
  */
 import { upcoming, posts } from '../data/news-data.js';
+import { channelPosts } from '../data/news-channel.js';
 import { newsEn } from '../data/news-en.js';
 
 /** Подписи внутри карточек. Названия подразделов живут в статической разметке. */
@@ -49,10 +50,14 @@ export function upcomingFeed(isEn, limit) {
   return limit ? list.slice(0, limit) : list;
 }
 
-/** Записи ленты по убыванию даты. limit = 0 — без обрезки. */
+/** Записи ленты по убыванию даты. limit = 0 — без обрезки.
+ *  В ленте вместе ручные записи (news-data.js) и посты Telegram-канала
+ *  (news-channel.js, генерируются fetch-telegram.mjs). Перевод для
+ *  канальных постов не делается — на EN-версии показывается русский
+ *  оригинал, как у непереведённых записей. */
 export function postsFeed(isEn, limit) {
   const en = isEn ? newsEn.posts || {} : {};
-  const list = sortPosts(posts).map(function (p) {
+  const list = sortPosts(posts.concat(channelPosts)).map(function (p) {
     const t = en[p.slug] || {};
     return {
       slug: p.slug,
@@ -60,7 +65,8 @@ export function postsFeed(isEn, limit) {
       title: t.title || p.title,
       excerpt: t.excerpt || p.excerpt,
       cover: p.cover,
-      tags: t.tags || p.tags
+      tags: t.tags || p.tags,
+      channel: !!p.channel
     };
   });
   return limit ? list.slice(0, limit) : list;
@@ -85,6 +91,11 @@ export function eventCard(a, opts) {
   );
 }
 
+/** Обложка: внешний URL — как есть, локальный путь — с базой сайта. */
+function coverSrc(cover, base) {
+  return /^(https?:|data:)/.test(cover) ? cover : base + cover;
+}
+
 /** Карточка записи ленты со ссылкой на /news/<slug>/. */
 export function postCard(p, opts) {
   const o = opts || {};
@@ -94,10 +105,10 @@ export function postCard(p, opts) {
       }).join('') + '</div>'
     : '';
   const media = p.cover
-    ? '<div class="post-card__media"><img src="' + p.cover + '" alt="' + p.title + '" loading="lazy" /></div>'
+    ? '<div class="post-card__media"><img src="' + coverSrc(p.cover, o.base) + '" alt="' + p.title + '" loading="lazy" /></div>'
     : '';
   return (
-    '<a class="post-card animate-on-scroll" href="' + o.base + 'news/' + p.slug + '/">' +
+    '<a class="post-card animate-on-scroll"' + (p.channel ? ' data-tg-ru' : '') + ' href="' + o.base + 'news/' + p.slug + '/">' +
     media +
     '<div class="post-card__body">' +
     '<div class="post-card__meta"><span class="post-card__date">' + p.dateLabel + '</span></div>' +

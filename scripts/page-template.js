@@ -154,10 +154,10 @@ export function head(opts) {
   );
 }
 
-export function wrapHtml({ lang = 'ru', active, enPath, canonical, title, description, robots, ogImage, ogDescription, ogType, jsonld, body, jsSrc, cssHref }) {
+export function wrapHtml({ lang = 'ru', active, enPath, canonical, title, description, robots, ogImage, ogDescription, ogType, jsonld, body, jsSrc, cssHref, htmlAttrs }) {
   return (
     '<!DOCTYPE html>\n' +
-    '<html lang="' + lang + '" data-theme="dark">\n' +
+    '<html lang="' + lang + '" data-theme="dark"' + (htmlAttrs || '') + '>\n' +
     '<head>' +
     head({ title, description, robots, canonical, ogImage, ogDescription, ogType, jsonld }) +
     '<link rel="stylesheet" href="' + cssHref + '" />' +

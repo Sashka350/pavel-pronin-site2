@@ -845,10 +845,40 @@
 
 .news-page__body {
   max-width: var(--container-narrow);
+  overflow-wrap: break-word;
+}
+
+/* Длинные URL в тексте постов переносим, <pre> не должен рвать вёрстку */
+.news-page__body a {
+  overflow-wrap: anywhere;
+}
+
+.news-page__body pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 
 .news-page__back-all {
   margin-top: 1rem;
+}
+
+/* --- Запись из Telegram-канала --- */
+.news-page__photos {
+  margin-top: 1.5rem;
+  max-width: 880px;
+}
+
+.news-page__body .tg-spoiler {
+  border-radius: 4px;
+  padding: 0 0.2em;
+  background: var(--border);
+}
+
+.news-page__body blockquote {
+  margin: 1em 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--accent);
+  color: var(--text-secondary);
 }
 
 /* --- Галерея --- */

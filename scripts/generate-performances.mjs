@@ -449,6 +449,12 @@ try {
     if (n.slug) newsPaths.add(SITE + '/news/' + n.slug + '/');
     if (n.slug) newsPathsEn.add(SITE + '/en/news/' + n.slug + '/');
   });
+  // Посты Telegram-канала — те же страницы /news/<slug>/, что у ручных записей
+  const { channelPosts } = await import('../src/data/news-channel.js');
+  channelPosts.forEach(function (n) {
+    if (n.slug) newsPaths.add(SITE + '/news/' + n.slug + '/');
+    if (n.slug) newsPathsEn.add(SITE + '/en/news/' + n.slug + '/');
+  });
 } catch (e) {
   console.error('Не удалось прочитать новости для sitemap:', e.message);
 }
